@@ -1,0 +1,30 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: headphones
+    attributes:
+      label: Headphones (model and firmware)
+      placeholder: MOMENTUM 4, 3.38.3
+  - type: input
+    id: os
+    attributes:
+      label: OS and version
+      placeholder: macOS 15.3
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: "macOS Bluetooth log: /usr/bin/log show --last 5m --predicate 'process == \"bluetoothd\"' | grep -i rfcomm"
+      render: text

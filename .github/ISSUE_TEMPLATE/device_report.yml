@@ -1,0 +1,39 @@
+name: Device report
+description: Share what a Sennheiser model supports, to help add it (no coding needed)
+labels: [device-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Reports like this are how new models get supported. See CONTRIBUTING.md → "Device reports" for how to run the read-only probe.
+  - type: input
+    id: model
+    attributes:
+      label: Model and colour
+      placeholder: ACCENTUM Plus, Black
+    validations:
+      required: true
+  - type: input
+    id: bt-name
+    attributes:
+      label: Bluetooth name (as shown in Bluetooth settings)
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version (from the Sennheiser app or the probe)
+  - type: input
+    id: os
+    attributes:
+      label: Computer OS and version
+      placeholder: macOS 15.3
+  - type: textarea
+    id: probe
+    attributes:
+      label: Probe output
+      description: Output of live_probe (and notify_probe if you ran it). Remove anything you consider private, such as the Bluetooth address.
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Which features the official app shows for this model, what worked or didn't in Sen Control, links to other projects that support it.
