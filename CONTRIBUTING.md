@@ -131,6 +131,19 @@ See [docs/porting.md](docs/porting.md). In short, a platform only has to provide
 - If the UI changes visibly, regenerate the README screenshots: run `npm run dev`, then `scripts/screenshots.sh` (needs Chrome).
 - Don't use raw error strings in the UI. Map them to a friendly message instead (see `screenFor` in `App.tsx`).
 
+## Releasing (maintainers)
+
+1. Bump `version` in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`.
+2. Commit, then tag and push:
+   ```bash
+   git tag v0.2.0 && git push origin v0.2.0
+   ```
+3. The Release workflow builds a universal, ad-hoc signed `Sen-Control.dmg` and publishes it. The install script always fetches the latest release.
+
+The app is not notarized, because there's no Apple Developer ID yet. To switch later:
+- set `bundle.macOS.signingIdentity` to the Developer ID
+- add the `APPLE_*` signing and notarization secrets to the workflow
+
 ## Commits and licensing
 
 - Write clear commit messages: an imperative subject, plus a body explaining the why when it isn't obvious.

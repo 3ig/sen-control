@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <!-- Menu-bar app: never show a Dock icon, even when launched again while running. -->
+  <key>LSUIElement</key>
+  <true/>
   <key>NSBluetoothAlwaysUsageDescription</key>
   <string>Sen Control connects to your Sennheiser MOMENTUM 4 over Bluetooth to read battery level and change noise cancelling, equalizer and other headphone settings.</string>
   <key>NSBluetoothPeripheralUsageDescription</key>

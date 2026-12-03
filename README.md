@@ -2,7 +2,7 @@
 
 A small, open-source menu-bar app to control Sennheiser MOMENTUM headphones from your computer: noise cancelling, transparency, EQ and presets, and the headset's own settings. It does not need the phone app.
 
-> **Status:** works on **macOS** with the **MOMENTUM 4** (tested on firmware 3.38.3).
+> **Status:** works on **macOS** with the **MOMENTUM 4** (tested on firmware 3.38.3). [Download](#install)
 > Other Sennheiser models and Windows/Linux support are the next steps, and **help is very welcome**. See [Contributing](#contributing).
 >
 > Not affiliated with or endorsed by Sennheiser. The protocol is reverse-engineered.
@@ -35,16 +35,36 @@ A small, open-source menu-bar app to control Sennheiser MOMENTUM headphones from
 
 ## Install
 
-There are no signed releases yet, so build from source. You need Node 20+, Rust (via [rustup](https://rustup.rs)) and Xcode Command Line Tools.
+macOS 11 or later, Apple silicon or Intel.
+
+**One command** (installs or updates to the latest release, then opens the app):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/3ig/sen-control/main/scripts/install.sh | bash
+```
+
+**Or download it yourself:**
+1. Get `Sen-Control.dmg` from the [latest release](https://github.com/3ig/sen-control/releases/latest).
+2. Open it and drag **Sen Control** to Applications.
+3. Open the app. The first time, macOS says it can't verify the developer, because the app isn't notarized by Apple yet.
+   - Click **Done**.
+   - Go to System Settings › Privacy & Security and click **Open Anyway** next to Sen Control.
+   - On macOS 14 or earlier, right-click the app and choose **Open** instead.
+
+Then:
+- Look for the headphones icon in the menu bar.
+- When macOS asks, allow Bluetooth access. After an update it may ask again.
+- Make sure your MOMENTUM 4 is paired and connected in System Settings › Bluetooth.
+
+**From source.** You need Node 20+, Rust (via [rustup](https://rustup.rs)) and Xcode Command Line Tools.
 
 ```bash
 git clone https://github.com/3ig/sen-control.git
 cd sen-control
 npm install
-npm run app        # builds "Sen Control.app" (debug) and opens it
+npm run app            # debug build, opens it
+npm run release:mac    # universal release .app and .dmg (needs: rustup target add x86_64-apple-darwin)
 ```
-
-When macOS asks, allow Bluetooth access. Make sure your MOMENTUM 4 is paired and connected in System Settings › Bluetooth.
 
 > Talking to headphones requires a real `.app` started with `open` (as `npm run app` does). macOS stops Bluetooth access for a binary started from a terminal or editor. `npm run tauri dev` is fine for UI work in demo mode.
 
