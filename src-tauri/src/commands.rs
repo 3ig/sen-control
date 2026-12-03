@@ -194,45 +194,51 @@ pub fn quit(app: AppHandle) {
     app.exit(0);
 }
 
-/// Opens a System Settings pane. Only these fixed destinations are allowed.
+/// Opens the OS Bluetooth (or Bluetooth privacy) settings. Only these fixed
+/// destinations are allowed.
 #[tauri::command]
 pub fn open_settings(pane: String) -> Result<(), CommandError> {
-    #[cfg(target_os = "macos")]
-    let url = match pane.as_str() {
-        "bluetooth" => "x-apple.systempreferences:com.apple.BluetoothSettings",
-        "privacy" => "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth",
-        _ => {
-            return Err(CommandError {
-                kind: "invalid",
-                message: format!("unknown pane {pane}"),
-            });
-        }
+    use std::process::Command;
+    let invalid = || CommandError {
+        kind: "invalid",
+        message: format!("unknown pane {pane}"),
     };
-    #[cfg(windows)]
-    let url = match pane.as_str() {
-        "bluetooth" | "privacy" => "ms-settings:bluetooth",
-        _ => {
-            return Err(CommandError {
-                kind: "invalid",
-                message: format!("unknown pane {pane}"),
-            });
-        }
-    };
-    #[cfg(not(any(target_os = "macos", windows)))]
-    let url: &str = return Err(CommandError {
-        kind: "platform",
-        message: format!("can't open {pane}"),
-    });
 
     #[cfg(target_os = "macos")]
-    let mut cmd = std::process::Command::new("open");
-    #[cfg(windows)]
     let mut cmd = {
-        let mut c = std::process::Command::new("cmd");
-        c.args(["/C", "start", ""]);
+        let url = match pane.as_str() {
+            "bluetooth" => "x-apple.systempreferences:com.apple.BluetoothSettings",
+            "privacy" => {
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth"
+            }
+            _ => return Err(invalid()),
+        };
+        let mut c = Command::new("open");
+        c.arg(url);
         c
     };
-    cmd.arg(url).spawn().map(|_| ()).map_err(|e| CommandError {
+    #[cfg(windows)]
+    let mut cmd = {
+        if !matches!(pane.as_str(), "bluetooth" | "privacy") {
+            return Err(invalid());
+        }
+        let mut c = Command::new("cmd");
+        c.args(["/C", "start", "", "ms-settings:bluetooth"]);
+        c
+    };
+    // Linux has no standard deep link; GNOME's Bluetooth panel is the most
+    // common. Ports to other desktops are welcome (see docs/porting.md).
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let mut cmd = {
+        if !matches!(pane.as_str(), "bluetooth" | "privacy") {
+            return Err(invalid());
+        }
+        let mut c = Command::new("gnome-control-center");
+        c.arg("bluetooth");
+        c
+    };
+
+    cmd.spawn().map(|_| ()).map_err(|e| CommandError {
         kind: "io",
         message: e.to_string(),
     })

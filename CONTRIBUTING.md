@@ -128,6 +128,7 @@ See [docs/porting.md](docs/porting.md). In short, a platform only has to provide
 - The panel is 400 px wide and sizes its height to the current tab.
 - Check light and dark mode (⋯ → Appearance) and demo mode.
 - Keep copy plain: the audience is "average Joe", not engineers.
+- If the UI changes visibly, regenerate the README screenshots: run `npm run dev`, then `scripts/screenshots.sh` (needs Chrome).
 - Don't use raw error strings in the UI. Map them to a friendly message instead (see `screenFor` in `App.tsx`).
 
 ## Commits and licensing

@@ -7,9 +7,17 @@ A small, open-source menu-bar app to control Sennheiser MOMENTUM headphones from
 >
 > Not affiliated with or endorsed by Sennheiser. The protocol is reverse-engineered.
 
+<p align="center">
+  <img src="docs/screenshots/noise-dark.png" width="270" alt="Noise tab in dark mode: Noise Cancelling selected, Adaptive and Transparency controls">
+  <img src="docs/screenshots/sound-light.png" width="270" alt="Sound tab in light mode: 5-band EQ with a curve, the Dance preset, Bass Boost and Podcast Mode">
+  <img src="docs/screenshots/controls-dark.png" width="270" alt="Controls tab in dark mode: Smart Pause, Touch Controls, On-head Detection, Comfort Call, Auto Power Off">
+</p>
+
 ## Features
 
 - **Lives in the menu bar.** Click the headphones icon for a compact panel; right-click for quick status, a noise-cancelling toggle and Quit.
+<img src="docs/screenshots/connect-light.png" width="230" align="right" alt="Connection screen: Turn on your headphones, with an Open Bluetooth Settings button">
+
 - **Connects by itself.** There's no Connect button. The app connects when your headphones are on and reconnects after they've been off or out of range. When something's in the way, it says so in plain words with one button to fix it: Bluetooth off, permission needed, not paired, headphones off, or in use by another app.
 - **Noise:** Noise Cancelling on/off, Adaptive, and a Transparency level.
 - **Sound:** a 5-band EQ (63 Hz – 8 kHz, ±6 dB) with a live curve, presets, Bass Boost, and Podcast Mode (Speech Clarity).
@@ -22,6 +30,8 @@ A small, open-source menu-bar app to control Sennheiser MOMENTUM headphones from
 - **Stays in sync with your phone.** The headphones push changes to the app, so a change made in Sennheiser's phone app shows up instantly. Using both at once works.
 - **Looks like your pair.** It reads your headphones' colour and draws an illustration in that finish. Light and dark mode are supported.
 - **Demo mode.** Try the app without headphones from the ⋯ menu. It uses a simulated headset that speaks the real protocol.
+
+<br clear="right">
 
 ## Install
 

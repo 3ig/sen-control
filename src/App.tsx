@@ -22,8 +22,21 @@ type Theme = "system" | "light" | "dark";
 type FinishChoice = "auto" | Finish;
 type Tab = "noise" | "sound" | "controls";
 
+/** Browser preview only: `?tab=sound&theme=dark` etc. override stored values
+ *  (used for screenshots). Ignored inside the app. */
+const previewParam = (key: string) =>
+  inTauri ? null : new URLSearchParams(location.search).get(key);
+
+// Screenshots: pin the page to the panel's real width, centred.
+if (previewParam("frame")) {
+  document.documentElement.style.width = "400px";
+  document.documentElement.style.margin = "0 auto";
+}
+
 function useStored<T extends string>(key: string, initial: T) {
   const [v, setV] = useState<T>(() => {
+    const forced = previewParam(key);
+    if (forced) return forced as T;
     try {
       return (localStorage.getItem(key) as T) || initial;
     } catch {
@@ -47,6 +60,8 @@ type Run = ReturnType<typeof useHeadset>["run"];
 
 function useTheme() {
   const [theme, setTheme] = useState<Theme>(() => {
+    const forced = previewParam("theme");
+    if (forced) return forced as Theme;
     try {
       return (localStorage.getItem("theme") as Theme) || "system";
     } catch {

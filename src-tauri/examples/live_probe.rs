@@ -7,7 +7,7 @@
 //! `open` — see README.
 
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use sen_control_lib::headset;
 use sen_control_lib::transport::{self, HeadphoneTransport, MainDispatcher};
@@ -28,7 +28,7 @@ fn main() {
             job();
         }
         #[cfg(target_os = "macos")]
-        transport::macos::pump(Duration::from_millis(5));
+        transport::macos::pump(std::time::Duration::from_millis(5));
     }
     let code = worker.join().unwrap_or(3);
     std::process::exit(code);

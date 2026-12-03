@@ -39,6 +39,13 @@ const status: Status = {
   model: new URLSearchParams(location.search).get("model") ?? "M4AEBT Black",
 };
 
+// Preview with an EQ preset applied, e.g. ?preset=Dance.
+const startPreset = new URLSearchParams(location.search).get("preset");
+if (startPreset && PRESETS[startPreset]) {
+  status.eq = PRESETS[startPreset].slice();
+  status.eqPreset = startPreset;
+}
+
 // Preview any connection screen with ?state=headsetOff (etc.); default connects.
 const forced = new URLSearchParams(location.search).get("state");
 
