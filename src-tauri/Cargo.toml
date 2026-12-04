@@ -1,6 +1,6 @@
 [package]
 name = "sen-control"
-version = "0.1.0"
+version = "0.1.1"
 description = "Menu-bar app to control Sennheiser MOMENTUM headphones over Bluetooth"
 authors = ["Sen Control contributors"]
 license = "Apache-2.0"

@@ -251,6 +251,23 @@ fn write_noise_field(t: &mut Transport, index: usize, value: u8) -> Result<()> {
     Ok(())
 }
 
+/// Whether the headset is charging, if it reports it.
+pub fn charging(t: &mut Transport) -> Result<Option<bool>> {
+    optional(
+        t.request(cmd::CHARGING, &[])
+            .map_err(Into::into)
+            .and_then(|p| parse_charging(&p)),
+    )
+}
+
+/// `Battery_ChargingStatus`: one state per battery (earbuds report two); any 1 = charging.
+pub fn parse_charging(p: &[u8]) -> Result<bool> {
+    if p.is_empty() {
+        return Err(HeadsetError::ShortReply("charging"));
+    }
+    Ok(p.contains(&1))
+}
+
 pub fn battery(t: &mut Transport) -> Result<u8> {
     first_byte(t, cmd::BATTERY)
 }
@@ -268,7 +285,7 @@ pub fn status(t: &mut Transport) -> Result<Status> {
 
     Ok(Status {
         battery: battery(t)?,
-        charging: t.charging(),
+        charging: charging(t)?,
         anc: first_byte(t, cmd::GET_ANC)? != 0,
         adaptive: table.as_ref().map(|t| t[NOISE_ADAPTIVE] != 0),
         transparency: optional(first_byte(t, cmd::GET_TRANSPARENCY))?,
@@ -469,5 +486,14 @@ mod tests {
             battery(t),
             Err(HeadsetError::Transport(TransportError::NotConnected))
         ));
+    }
+
+    #[test]
+    fn parses_charging() {
+        assert!(!parse_charging(&[0]).unwrap()); // not charging
+        assert!(parse_charging(&[1]).unwrap()); // charging
+        assert!(!parse_charging(&[2]).unwrap()); // full
+        assert!(parse_charging(&[0, 1]).unwrap()); // earbuds: either one
+        assert!(parse_charging(&[]).is_err());
     }
 }

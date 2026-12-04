@@ -46,6 +46,9 @@ pub mod cmd {
     /// Payload `[feature]`: start pushing that feature's changes.
     pub const REGISTER_NOTIFICATION: u16 = 0x0007;
     pub const BATTERY: u16 = 0x0603;
+    /// `Battery_ChargingStatus`: one byte per battery, 0 not charging, 1 charging,
+    /// 2 full. Pushed as 0x0682. Source: xndbogdan/sennheiser-control PROTOCOL.md §4.3.
+    pub const CHARGING: u16 = 0x0602;
 
     pub const GET_ANC: u16 = 0x1A05;
     pub const SET_ANC: u16 = 0x1A04;
@@ -197,6 +200,11 @@ mod tests {
     #[test]
     fn encodes_battery_request() {
         assert_eq!(encode(cmd::BATTERY, &[]), hex("FF 03 00 00 04 95 06 03"));
+    }
+
+    #[test]
+    fn encodes_charging_request() {
+        assert_eq!(encode(cmd::CHARGING, &[]), hex("FF 03 00 00 04 95 06 02"));
     }
 
     #[test]

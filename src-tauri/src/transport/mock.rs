@@ -116,6 +116,7 @@ impl MockTransport {
 
         let reply: Vec<u8> = match c {
             cmd::BATTERY => vec![self.battery_and_charging().0],
+            cmd::CHARGING => vec![self.battery_and_charging().1 as u8],
             cmd::GET_ANC => vec![r.anc],
             cmd::SET_ANC => {
                 r.anc = byte(p).min(1);
@@ -235,10 +236,6 @@ impl HeadphoneTransport for MockTransport {
         }
         Err(TransportError::Timeout)
     }
-
-    fn charging(&self) -> Option<bool> {
-        self.connected.then(|| self.battery_and_charging().1)
-    }
 }
 
 #[cfg(test)]
@@ -250,7 +247,7 @@ mod tests {
         let mut m = MockTransport::new_instant();
         m.connect().unwrap();
         assert_eq!(m.request(cmd::BATTERY, &[]).unwrap(), vec![78]);
-        assert_eq!(m.charging(), Some(false));
+        assert_eq!(m.request(cmd::CHARGING, &[]).unwrap(), vec![0]);
     }
 
     #[test]

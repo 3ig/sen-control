@@ -1,5 +1,6 @@
 //! Menu bar (tray) icon: quick status, ANC toggle, show/hide, quit.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tauri::image::Image;
 
@@ -15,6 +16,8 @@ pub struct TrayHandles {
     status: MenuItem<Wry>,
     detail: MenuItem<Wry>,
     anc: CheckMenuItem<Wry>,
+    /// Whether the tray glyph currently shows the charging bolt.
+    charging_icon: AtomicBool,
 }
 
 /// When the popover last hid itself on blur. Clicking the tray icon blurs the
@@ -104,7 +107,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     )?;
 
     let tray = TrayIconBuilder::with_id("main")
-        .icon_templated(headphones_icon())
+        .icon_templated(headphones_icon(false))
         .tooltip("Sen Control")
         .menu(&menu)
         // Left click opens the popover; right click shows this quick menu.
@@ -150,6 +153,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         status,
         detail,
         anc,
+        charging_icon: AtomicBool::new(false),
     });
     Ok(())
 }
@@ -201,13 +205,14 @@ pub fn update(app: &AppHandle, snap: &Snapshot) {
             let _ = h
                 .status
                 .set_text(format!("{name}{demo} · {}%{bolt}", s.battery));
+            set_charging_icon(&h, s.charging == Some(true));
             let _ = h.detail.set_text(noise);
             let _ = h.anc.set_enabled(true);
             let _ = h.anc.set_checked(s.anc);
             let _ = h.tray.set_title(Some(format!("{}%", s.battery)));
             let _ = h
                 .tray
-                .set_tooltip(Some(format!("{name}: {}% · {noise}", s.battery)));
+                .set_tooltip(Some(format!("{name}: {}%{bolt} · {noise}", s.battery)));
         }
         _ => {
             let line = match &snap.link {
@@ -219,16 +224,40 @@ pub fn update(app: &AppHandle, snap: &Snapshot) {
             let _ = h.anc.set_enabled(false);
             let _ = h.anc.set_checked(false);
             let _ = h.tray.set_title(None::<&str>);
+            set_charging_icon(&h, false);
             let _ = h.tray.set_tooltip(Some(format!("Sen Control: {line}")));
         }
     }
 }
 
+/// Swaps the glyph only when the charging state changes.
+fn set_charging_icon(h: &TrayHandles, charging: bool) {
+    if h.charging_icon.swap(charging, Ordering::Relaxed) != charging {
+        let _ = h.tray.set_icon_templated(Some(headphones_icon(charging)));
+    }
+}
+
 /// A 36×36 (18 pt @2x) template headphones glyph, drawn with 4× supersampling
 /// so no extra asset is needed. macOS tints template images for light/dark.
-fn headphones_icon() -> Image<'static> {
-    const S: usize = 36;
+/// While charging, a lightning bolt sits between the ear cups.
+fn headphones_icon(charging: bool) -> Image<'static> {
+    Image::new_owned(glyph_rgba(charging), GLYPH as u32, GLYPH as u32)
+}
+
+const GLYPH: usize = 36;
+
+fn glyph_rgba(charging: bool) -> Vec<u8> {
+    const S: usize = GLYPH;
     const SS: usize = 4;
+    // Lightning bolt between the cups (glyph coordinates, before the nudge).
+    const BOLT: [(f32, f32); 6] = [
+        (20.5, 14.5),
+        (13.0, 24.0),
+        (17.6, 24.0),
+        (15.5, 32.0),
+        (23.0, 22.0),
+        (18.4, 22.0),
+    ];
     let inside = |x: f32, y: f32| -> bool {
         // Nudge the glyph down so it lines up with the battery % title text,
         // whose digits sit slightly below the menu bar's centre line.
@@ -244,7 +273,7 @@ fn headphones_icon() -> Image<'static> {
             let qy = (y0 + r - y).max(y - (y1 - r)).max(0.0);
             x >= x0 && x <= x1 && y >= y0 && y <= y1 && (qx * qx + qy * qy) <= r * r
         };
-        band || cup(3.5, 10.5) || cup(25.5, 32.5)
+        band || cup(3.5, 10.5) || cup(25.5, 32.5) || (charging && in_polygon(&BOLT, x, y))
     };
 
     let mut rgba = vec![0u8; S * S * 4];
@@ -263,5 +292,45 @@ fn headphones_icon() -> Image<'static> {
             rgba[i..i + 4].copy_from_slice(&[0, 0, 0, a]);
         }
     }
-    Image::new_owned(rgba, S as u32, S as u32)
+    rgba
+}
+
+/// Even-odd point-in-polygon test.
+fn in_polygon(poly: &[(f32, f32)], x: f32, y: f32) -> bool {
+    let mut inside = false;
+    let mut j = poly.len() - 1;
+    for i in 0..poly.len() {
+        let ((xi, yi), (xj, yj)) = (poly[i], poly[j]);
+        if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn alpha(rgba: &[u8], x: usize, y: usize) -> u8 {
+        rgba[(y * GLYPH + x) * 4 + 3]
+    }
+
+    #[test]
+    fn bolt_only_while_charging() {
+        let (plain, charging) = (glyph_rgba(false), glyph_rgba(true));
+        // Centre of the bolt, between the cups.
+        assert_eq!(alpha(&plain, 18, 25), 0);
+        assert!(alpha(&charging, 18, 25) > 200);
+        // The cups are the same either way.
+        assert_eq!(alpha(&plain, 7, 26), alpha(&charging, 7, 26));
+        if let Ok(dir) = std::env::var("GLYPH_PREVIEW_DIR") {
+            for (name, px) in [("plain", &plain), ("charging", &charging)] {
+                let mut pgm = format!("P5 {GLYPH} {GLYPH} 255\n").into_bytes();
+                pgm.extend(px.chunks(4).map(|p| 255 - p[3]));
+                std::fs::write(format!("{dir}/{name}.pgm"), pgm).unwrap();
+            }
+        }
+    }
 }

@@ -5,8 +5,11 @@
 //!   **main thread's run loop**, so every IOBluetooth call is dispatched to the
 //!   main thread (Tauri's `run_on_main_thread`), while waiting happens on the
 //!   caller's thread. Nothing blocks the main thread.
-//! - The headset advertises a "GAIA" SDP service (RFCOMM channel 15 here); it
-//!   is tried first, before the blind probe list from `omarchy-momentumctl`.
+//! - The headset advertises a "GAIA" SDP service; it is tried first, before the
+//!   blind probe list from `omarchy-momentumctl`. Its channel **changes between
+//!   connections** (15 on one, 2 on the next) and macOS's cached SDP record can
+//!   be stale. The headset refuses a stale channel (bluetoothd result 913), so
+//!   on failure we run a fresh SDP query and retry the channel it reports.
 //! - bluetoothd refuses an open with status 911 when another client (another
 //!   app, a browser tab using Web Serial, or a crashed process) still holds the
 //!   channel. The async open then never completes; reconnecting the headset
@@ -35,6 +38,10 @@ use crate::gaia::{CHANNELS, PROBE_COMMAND, Packet};
 
 /// How long to wait for `rfcommChannelOpenComplete:status:`.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(5);
+/// How long to wait for a fresh SDP query to complete.
+const SDP_TIMEOUT: Duration = Duration::from_secs(4);
+/// Don't re-query SDP more often than this while the channel keeps failing.
+const SDP_REFRESH_EVERY: Duration = Duration::from_secs(20);
 /// A channel that opens but doesn't speak GAIA gets this long to answer.
 const PROBE_TIMEOUT: Duration = Duration::from_millis(1500);
 /// Upper bound for a main-thread hop (the main thread should be idle).
@@ -234,35 +241,54 @@ fn find_momentum_main() -> Result<Found, TransportError> {
         (None, None) => return Err(TransportError::NotPaired),
     };
 
-    let mut gaia_channel = None;
-    if let Some(services) = unsafe { device.services() } {
-        for i in 0..services.count() {
-            let Ok(rec) = services
-                .objectAtIndex(i)
-                .downcast::<IOBluetoothSDPServiceRecord>()
-            else {
-                continue;
-            };
-            let name = unsafe { rec.getServiceName() }
-                .map(|s| s.to_string())
-                .unwrap_or_default();
-            let mut ch = 0u8;
-            if name.eq_ignore_ascii_case("GAIA") && unsafe { rec.getRFCOMMChannelID(&mut ch) } == 0
-            {
-                gaia_channel = Some(ch);
-            }
-        }
-    }
-
     let found = Found {
         name: unsafe { device.name() }.to_string(),
         address: unsafe { device.addressString() }
             .map(|s| s.to_string())
             .unwrap_or_default(),
-        gaia_channel,
+        gaia_channel: gaia_channel_of(&device),
     };
     with_main(|m| m.device = Some(device));
     Ok(found)
+}
+
+/// The RFCOMM channel of the "GAIA" record in macOS's *cached* SDP records.
+///
+/// The MOMENTUM 4 doesn't keep a fixed channel: it has been seen on 15 on one
+/// connection and 2 on the next. macOS only refreshes the cache when it runs its
+/// own SDP query (e.g. on a manual reconnect), so this can be stale.
+fn gaia_channel_of(device: &IOBluetoothDevice) -> Option<u8> {
+    let services = unsafe { device.services() }?;
+    (0..services.count()).find_map(|i| {
+        let rec = services
+            .objectAtIndex(i)
+            .downcast::<IOBluetoothSDPServiceRecord>()
+            .ok()?;
+        let name = unsafe { rec.getServiceName() }?.to_string();
+        let mut ch = 0u8;
+        (name.eq_ignore_ascii_case("GAIA") && unsafe { rec.getRFCOMMChannelID(&mut ch) } == 0)
+            .then_some(ch)
+    })
+}
+
+/// When macOS last updated the device's SDP records (seconds since 1970).
+fn sdp_updated_main() -> Option<f64> {
+    with_main(|m| {
+        let device = m.device.clone()?;
+        unsafe { device.getLastServicesUpdate() }.map(|d| d.timeIntervalSince1970())
+    })
+}
+
+/// Starts a fresh SDP query; the cache updates when it completes.
+fn start_sdp_query_main() -> i32 {
+    with_main(|m| match &m.device {
+        Some(device) => unsafe { device.performSDPQuery(None) },
+        None => -1,
+    })
+}
+
+fn sdp_channel_main() -> Option<u8> {
+    with_main(|m| m.device.clone().and_then(|d| gaia_channel_of(&d)))
 }
 
 /// Starts an async open; the result arrives via the delegate.
@@ -352,6 +378,8 @@ pub struct MacRfcommTransport {
     cache: Option<PathBuf>,
     session: Option<GaiaSession<MainThreadStream>>,
     info: Option<DeviceInfo>,
+    /// Last time we asked the headset for fresh SDP records.
+    last_sdp: Option<Instant>,
 }
 
 impl MacRfcommTransport {
@@ -363,7 +391,32 @@ impl MacRfcommTransport {
             cache,
             session: None,
             info: None,
+            last_sdp: None,
         }
+    }
+
+    /// Re-reads the headset's SDP records and returns the GAIA channel they
+    /// advertise now. At most once per `SDP_REFRESH_EVERY`; waits off the main thread.
+    fn refresh_gaia_channel(&mut self) -> Result<Option<u8>, TransportError> {
+        if self
+            .last_sdp
+            .is_some_and(|t| t.elapsed() < SDP_REFRESH_EVERY)
+        {
+            return Ok(None);
+        }
+        self.last_sdp = Some(Instant::now());
+        let before = on_main(&self.dispatch, sdp_updated_main)?;
+        if on_main(&self.dispatch, start_sdp_query_main)? != 0 {
+            return Ok(None);
+        }
+        let deadline = Instant::now() + SDP_TIMEOUT;
+        while Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(200));
+            if on_main(&self.dispatch, sdp_updated_main)? != before {
+                return on_main(&self.dispatch, sdp_channel_main);
+            }
+        }
+        Ok(None)
     }
 
     fn try_channel(&self, id: u8) -> Result<Option<GaiaSession<MainThreadStream>>, TransportError> {
@@ -432,6 +485,22 @@ impl HeadphoneTransport for MacRfcommTransport {
                 self.info = Some(info.clone());
                 return Ok(info);
             }
+        }
+
+        // The cached channel may be stale (the headset moves GAIA between
+        // connections). Ask the headset again and try the channel it reports now.
+        if let Some(fresh) = self.refresh_gaia_channel()?
+            && Some(fresh) != found.gaia_channel
+            && let Some(session) = self.try_channel(fresh)?
+        {
+            let info = DeviceInfo {
+                name: found.name.clone(),
+                address: found.address.clone(),
+                channel: Some(fresh),
+            };
+            self.session = Some(session);
+            self.info = Some(info.clone());
+            return Ok(info);
         }
 
         // An advertised GAIA channel that won't open is held by another client

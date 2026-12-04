@@ -421,7 +421,7 @@ pub fn tick(app: &AppHandle, n: u32, panel_open: bool) {
     } else if poll_battery && live {
         match headset::battery(&mut *inner.transport) {
             Ok(level) => {
-                let charging = inner.transport.charging();
+                let charging = headset::charging(&mut *inner.transport).ok().flatten();
                 patch(&mut inner, |s| {
                     s.battery = level;
                     s.charging = charging;

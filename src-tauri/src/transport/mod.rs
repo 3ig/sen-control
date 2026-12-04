@@ -76,10 +76,6 @@ pub trait HeadphoneTransport: Send {
     fn notifications(&mut self, _wait: Duration) -> Result<Vec<Packet>, TransportError> {
         Ok(Vec::new())
     }
-    /// Charging state, when the transport knows it (GAIA has no command).
-    fn charging(&self) -> Option<bool> {
-        None
-    }
 }
 
 /// The real Bluetooth transport for this platform. `channel_cache` is a file

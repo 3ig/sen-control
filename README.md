@@ -1,3 +1,5 @@
+<img src="src-tauri/icons/128x128@2x.png" width="96" align="right" alt="Sen Control app icon">
+
 # Sen Control
 
 A small, open-source menu-bar app to control Sennheiser MOMENTUM headphones from your computer: noise cancelling, transparency, EQ and presets, and the headset's own settings. It does not need the phone app.
@@ -27,6 +29,7 @@ A small, open-source menu-bar app to control Sennheiser MOMENTUM headphones from
   - On-head Detection
   - Comfort Call
   - Auto Power Off
+- **Shows charging** in the panel and as a bolt on the menu-bar icon.
 - **Stays in sync with your phone.** The headphones push changes to the app, so a change made in Sennheiser's phone app shows up instantly. Using both at once works.
 - **Looks like your pair.** It reads your headphones' colour and draws an illustration in that finish. Light and dark mode are supported.
 - **Demo mode.** Try the app without headphones from the ⋯ menu. It uses a simulated headset that speaks the real protocol.
@@ -86,7 +89,7 @@ reply:  command | 0x0100        error: command | 0x0180        pushed: command |
 **Settings that aren't what they seem**
 - **Noise cancelling** is only on/off. The 0–100 slider sets transparency.
 - **Podcast Mode** is the headset's Speech Clarity sound mode.
-- **Charging state** has no command, so it appears only in demo mode.
+- **The control channel moves.** The headset's GAIA channel changes between connections (15 on one, 2 on the next), and macOS's cached record can be stale. When the cached channel is refused, the app asks the headset again.
 
 All command IDs are in [`src-tauri/src/gaia.rs`](src-tauri/src/gaia.rs).
 

@@ -17,6 +17,7 @@ import * as I from "./components/icons";
 import { useHeadset } from "./useHeadset";
 import { FINISHES, HeadphonesArt, type Finish } from "./components/HeadphonesArt";
 import "./styles.css";
+import { AppMark } from "./components/AppMark";
 
 type Theme = "system" | "light" | "dark";
 type FinishChoice = "auto" | Finish;
@@ -102,7 +103,7 @@ export default function App() {
       <header className="top">
         <div className="brand">
           <span className="brand-mark">
-            <I.Headphones size={14} />
+            <AppMark />
           </span>
           <span className="brand-name">Sen Control</span>
         </div>
